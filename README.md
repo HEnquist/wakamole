@@ -31,7 +31,7 @@ wakamole --hot --flameado cargo build --release
 You need Windows 11, Rust and an appetite.
 
 ```sh
-cargo install --git https://github.com/HEnquist/wakamole
+cargo install wakamole
 ```
 
 ## Allergens

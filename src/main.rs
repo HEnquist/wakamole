@@ -1,5 +1,8 @@
 //! Keeps Windows awake while something is running.
 
+#[cfg(not(windows))]
+compile_error!("wakamole only works on Windows");
+
 mod power_mode;
 
 use std::io;
