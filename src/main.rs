@@ -22,9 +22,9 @@ use windows_sys::core::BOOL;
 #[derive(Parser)]
 #[command(version)]
 struct Args {
-    /// Keep the display on too
+    /// Keep the display on too, like the flames on a queso flameado
     #[arg(long)]
-    tostada: bool,
+    flameado: bool,
 
     /// Use the best performance power mode, and switch back afterwards
     #[arg(long)]
@@ -53,7 +53,7 @@ fn main() {
 }
 
 fn run(args: &Args) -> io::Result<i32> {
-    stay_awake(args.tostada)?;
+    stay_awake(args.flameado)?;
     if args.hot {
         power_mode::boost()?;
     }
