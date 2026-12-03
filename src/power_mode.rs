@@ -53,7 +53,7 @@ pub fn boost() -> io::Result<()> {
     for (get, set) in SOURCES {
         let mut mode = Guid(0, 0, 0, [0; 8]);
         check(unsafe { get(&mut mode) })?;
-        // Already there, perhaps because of another caffeinate. That one restores it.
+        // Already there, perhaps because of another wakamole. That one restores it.
         if mode != BEST_PERFORMANCE {
             check(unsafe { set(&BEST_PERFORMANCE) })?;
             saved.push((set, mode));
@@ -66,7 +66,7 @@ pub fn boost() -> io::Result<()> {
 pub fn restore() {
     for (set, mode) in SAVED.lock().unwrap().drain(..) {
         if let Err(err) = check(unsafe { set(&mode) }) {
-            eprintln!("caffeinate: cannot restore the power mode: {err}");
+            eprintln!("wakamole: cannot restore the power mode: {err}");
         }
     }
 }

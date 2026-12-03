@@ -23,12 +23,12 @@ use windows_sys::core::BOOL;
 #[command(version)]
 struct Args {
     /// Keep the display on too
-    #[arg(short, long)]
-    display: bool,
+    #[arg(long)]
+    tostada: bool,
 
     /// Use the best performance power mode, and switch back afterwards
-    #[arg(short, long)]
-    performance: bool,
+    #[arg(long)]
+    hot: bool,
 
     /// Stay awake until the process with this PID exits
     #[arg(short, long, value_name = "PID", conflicts_with = "command")]
@@ -46,15 +46,15 @@ fn main() {
     match result {
         Ok(code) => exit(code),
         Err(err) => {
-            eprintln!("caffeinate: {err}");
+            eprintln!("wakamole: {err}");
             exit(1);
         }
     }
 }
 
 fn run(args: &Args) -> io::Result<i32> {
-    stay_awake(args.display)?;
-    if args.performance {
+    stay_awake(args.tostada)?;
+    if args.hot {
         power_mode::boost()?;
     }
     if let Some((program, rest)) = args.command.split_first() {
