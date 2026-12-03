@@ -83,3 +83,27 @@ fn check(code: u32) -> io::Result<()> {
         code => Err(io::Error::from_raw_os_error(code as i32)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn modes() -> [Guid; 2] {
+        SOURCES.map(|(get, _)| {
+            let mut mode = Guid(0, 0, 0, [0; 8]);
+            check(unsafe { get(&mut mode) }).unwrap();
+            mode
+        })
+    }
+
+    #[test]
+    fn switches_to_best_performance_and_back() {
+        let before = modes();
+        let boosted = boost();
+        let during = modes();
+        restore();
+        boosted.unwrap();
+        assert!(during == [BEST_PERFORMANCE; 2]);
+        assert!(modes() == before);
+    }
+}

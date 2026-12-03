@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Every step runs even after a failure, so one run reports everything.
+      - name: Cargo fmt (check)
+        if: ${{ always() }}
+        run: cargo fmt -- --check
+
+      - name: Cargo clippy
+        if: ${{ always() }}
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Cargo test
+        if: ${{ always() }}
+        run: cargo test

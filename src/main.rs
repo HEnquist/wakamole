@@ -121,3 +121,19 @@ fn wait_for_pid(pid: u32) -> io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_windows_to_stay_awake() {
+        let awake = ES_CONTINUOUS | ES_SYSTEM_REQUIRED;
+        for (display, expected) in [(false, awake), (true, awake | ES_DISPLAY_REQUIRED)] {
+            stay_awake(display).unwrap();
+            // Clears the request and returns what it was.
+            let previous = unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+            assert_eq!(previous, expected);
+        }
+    }
+}

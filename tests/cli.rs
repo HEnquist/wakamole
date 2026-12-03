@@ -1,0 +1,52 @@
+#![cfg(windows)]
+
+use std::fs;
+use std::process::{Command, Stdio};
+
+fn wakamole() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_wakamole"))
+}
+
+#[test]
+fn passes_on_the_exit_code() {
+    let status = wakamole().args(["cmd", "/c", "exit", "7"]).status();
+    assert_eq!(status.unwrap().code(), Some(7));
+}
+
+#[test]
+fn leaves_flags_after_the_command_alone() {
+    let output = wakamole().args(["cmd", "/c", "echo", "--hot"]).output();
+    let stdout = String::from_utf8(output.unwrap().stdout).unwrap();
+    assert_eq!(stdout.trim(), "--hot");
+}
+
+#[test]
+fn runs_scripts_on_the_path() {
+    let dir = env!("CARGO_TARGET_TMPDIR");
+    fs::write(format!("{dir}/guacamole.cmd"), "@exit /b 3\r\n").unwrap();
+    let path = format!("{dir};{}", std::env::var("PATH").unwrap());
+    let status = wakamole().arg("guacamole").env("PATH", path).status();
+    assert_eq!(status.unwrap().code(), Some(3));
+}
+
+#[test]
+fn fails_on_an_unknown_command() {
+    let output = wakamole().arg("no-such-dish").output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("no-such-dish"));
+}
+
+#[test]
+fn waits_for_a_process() {
+    // Takes about two seconds.
+    let mut guest = Command::new("ping")
+        .args(["-n", "3", "127.0.0.1"])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let status = wakamole()
+        .args(["--wait", &guest.id().to_string()])
+        .status();
+    assert!(status.unwrap().success());
+    assert!(guest.try_wait().unwrap().is_some());
+}
