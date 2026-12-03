@@ -1,5 +1,7 @@
 //! Keeps Windows awake while something is running.
 
+mod power_mode;
+
 use std::io;
 use std::process::{Command, exit};
 
@@ -24,6 +26,10 @@ struct Args {
     #[arg(short, long)]
     display: bool,
 
+    /// Use the best performance power mode, and switch back afterwards
+    #[arg(short, long)]
+    performance: bool,
+
     /// Stay awake until the process with this PID exits
     #[arg(short, long, value_name = "PID", conflicts_with = "command")]
     wait: Option<u32>,
@@ -35,7 +41,9 @@ struct Args {
 
 fn main() {
     let args = Args::parse();
-    match run(&args) {
+    let result = run(&args);
+    power_mode::restore();
+    match result {
         Ok(code) => exit(code),
         Err(err) => {
             eprintln!("caffeinate: {err}");
@@ -46,6 +54,9 @@ fn main() {
 
 fn run(args: &Args) -> io::Result<i32> {
     stay_awake(args.display)?;
+    if args.performance {
+        power_mode::boost()?;
+    }
     if let Some((program, rest)) = args.command.split_first() {
         run_command(program, rest)
     } else if let Some(pid) = args.wait {
