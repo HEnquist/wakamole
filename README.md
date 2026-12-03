@@ -10,6 +10,7 @@ Like `caffeinate` on macOS, but you can dip a chip in it.
 | Dish | What arrives at the table |
 |------|---------------------------|
 | `wakamole cargo build --release` | No naps until the build is done. |
+| `wakamole script.ps1` | No naps until the script is done. PowerShell does the cooking. |
 | `wakamole --wait 1234` | Your waiter tonight will be wakamole, waiting on process 1234. No naps until it has left the restaurant. |
 | `wakamole` | No naps until somebody presses Ctrl+C. Bottomless. |
 

@@ -30,6 +30,21 @@ fn runs_scripts_on_the_path() {
 }
 
 #[test]
+fn runs_powershell_scripts() {
+    let dir = env!("CARGO_TARGET_TMPDIR");
+    let script = "param($Dip, [switch]$Hot)\n\"$Dip $Hot\"\nexit 4\n";
+    fs::write(format!("{dir}/salsa verde.ps1"), script).unwrap();
+    let output = wakamole()
+        .args(["salsa verde.ps1", "two chips", "-Hot"])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(4));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(stdout.trim(), "two chips True");
+}
+
+#[test]
 fn fails_on_an_unknown_command() {
     let output = wakamole().arg("no-such-dish").output().unwrap();
     assert_eq!(output.status.code(), Some(1));
