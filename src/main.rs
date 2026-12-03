@@ -88,14 +88,23 @@ fn stay_awake(display: bool) -> io::Result<()> {
 }
 
 fn run_command(program: &str, args: &[String]) -> io::Result<i32> {
-    // Command only looks for .exe files, which also finds scripts such as npm.cmd.
-    let path =
-        which::which(program).map_err(|err| io::Error::other(format!("{program}: {err}")))?;
+    let mut command = if program.to_ascii_lowercase().ends_with(".ps1") {
+        // Windows cannot start these by itself.
+        let shell = which::which("pwsh").unwrap_or_else(|_| "powershell".into());
+        let mut command = Command::new(shell);
+        command.args(["-NoProfile", "-File", program]);
+        command
+    } else {
+        // Command only looks for .exe files, which also finds scripts such as npm.cmd.
+        let path =
+            which::which(program).map_err(|err| io::Error::other(format!("{program}: {err}")))?;
+        Command::new(path)
+    };
     // Ctrl+C reaches the command as well. Let it decide what to do, and stay until it exits.
     if unsafe { SetConsoleCtrlHandler(Some(ignore_ctrl_c), 1) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let status = Command::new(path).args(args).status()?;
+    let status = command.args(args).status()?;
     Ok(status.code().unwrap_or(1))
 }
 
