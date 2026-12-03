@@ -1,6 +1,7 @@
 [package]
 name = "wakamole"
 version = "0.1.0"
+authors = ["HEnquist <henrik.enquist@gmail.com>"]
 edition = "2024"
 license = "MIT"
 
