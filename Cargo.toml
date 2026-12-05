@@ -1,6 +1,6 @@
 [package]
 name = "wakamole"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["HEnquist <henrik.enquist@gmail.com>"]
 edition = "2024"
 description = "Keeps Windows awake while something is running. Contains no avocado."
