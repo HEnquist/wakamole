@@ -6,6 +6,7 @@ compile_error!("wakamole only works on Windows");
 mod power_mode;
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::process::{Command, exit};
 
 use clap::Parser;
@@ -88,17 +89,34 @@ fn stay_awake(display: bool) -> io::Result<()> {
 }
 
 fn run_command(program: &str, args: &[String]) -> io::Result<i32> {
-    let mut command = if program.to_ascii_lowercase().ends_with(".ps1") {
+    let extension = Path::new(program)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase);
+    let mut command = match extension.as_deref() {
         // Windows cannot start these by itself.
-        let shell = which::which("pwsh").unwrap_or_else(|_| "powershell".into());
-        let mut command = Command::new(shell);
-        command.args(["-NoProfile", "-File", program]);
-        command
-    } else {
-        // Command only looks for .exe files, which also finds scripts such as npm.cmd.
-        let path =
-            which::which(program).map_err(|err| io::Error::other(format!("{program}: {err}")))?;
-        Command::new(path)
+        Some("ps1") => {
+            let shell = which::which("pwsh").unwrap_or_else(|_| "powershell".into());
+            let mut command = Command::new(shell);
+            command.args(["-NoProfile", "-File", program]);
+            command
+        }
+        Some("sh") => {
+            let mut command = Command::new(git_bash()?);
+            command.arg(program);
+            command
+        }
+        // Like cmd, look in the current directory before the PATH.
+        // Command runs batch files through cmd by itself, but does not search the current directory.
+        Some("bat" | "cmd") if Path::new(program).is_file() => {
+            Command::new(std::path::absolute(program)?)
+        }
+        _ => {
+            // Command only looks for .exe files, which also finds scripts such as npm.cmd.
+            let path = which::which(program)
+                .map_err(|err| io::Error::other(format!("{program}: {err}")))?;
+            Command::new(path)
+        }
     };
     // Ctrl+C reaches the command as well. Let it decide what to do, and stay until it exits.
     if unsafe { SetConsoleCtrlHandler(Some(ignore_ctrl_c), 1) } == 0 {
@@ -106,6 +124,21 @@ fn run_command(program: &str, args: &[String]) -> io::Result<i32> {
     }
     let status = command.args(args).status()?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// The bash of the Git for Windows that git on the PATH belongs to.
+/// Not bash on the PATH, which can be the WSL launcher, and not usr\bin\bash.exe,
+/// which leaves out the Git Bash tools from the PATH.
+fn git_bash() -> io::Result<PathBuf> {
+    let missing = || io::Error::other("running .sh scripts needs Git for Windows");
+    let git = which::which("git").map_err(|_| missing())?;
+    // git.exe is in cmd, bin or mingw64\bin under the Git folder.
+    git.ancestors()
+        .skip(1)
+        .take(3)
+        .map(|dir| dir.join(r"bin\bash.exe"))
+        .find(|bash| bash.is_file())
+        .ok_or_else(missing)
 }
 
 unsafe extern "system" fn ignore_ctrl_c(event: u32) -> BOOL {

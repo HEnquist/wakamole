@@ -45,6 +45,37 @@ fn runs_powershell_scripts() {
 }
 
 #[test]
+fn runs_batch_files_in_the_current_directory() {
+    let dir = env!("CARGO_TARGET_TMPDIR");
+    let script = "@echo %~1 %2\r\n@exit /b 5\r\n";
+    fs::write(format!("{dir}/pico de gallo.bat"), script).unwrap();
+    let output = wakamole()
+        .args(["pico de gallo.bat", "two chips", "salsa"])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(5));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(stdout.trim(), "two chips salsa");
+}
+
+#[test]
+fn runs_shell_scripts_in_git_bash() {
+    let dir = env!("CARGO_TARGET_TMPDIR");
+    // ls is not a bash builtin, so this also checks that the Git Bash tools are found.
+    let script = "ls \"$0\" > /dev/null || exit 1\necho \"$1|$2\"\nexit 6\n";
+    fs::write(format!("{dir}/queso fundido.sh"), script).unwrap();
+    let output = wakamole()
+        .args(["queso fundido.sh", "two chips", "--hot"])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(6));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(stdout.trim(), "two chips|--hot");
+}
+
+#[test]
 fn fails_on_an_unknown_command() {
     let output = wakamole().arg("no-such-dish").output().unwrap();
     assert_eq!(output.status.code(), Some(1));
