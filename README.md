@@ -7,20 +7,31 @@ It has found a warm spot, and the moment you look away it is curled up asleep on
 half-finished render.
 Wakamole is the friend who keeps poking it.
 
-Wakamole keeps a Windows machine awake while something is running.
+Wakamole keeps a machine awake while something is running.
 Like `caffeinate` on macOS, but you can dip a nacho in it.
+
+It works the same on Windows, Linux and macOS.
+If you have a lot on your mind, it is not easy to keep track of which operating system you
+happen to be using at the moment.
+Is this the fruity computer, or the penguin-y one?
+In the terminal they all look the same anyway, and `wakamole cargo bench` does not care either.
 
 > **The serious bit.**
 >
-> Windows decides when to sleep by watching the keyboard and mouse.
+> Operating systems decide when to sleep by watching the keyboard and mouse.
 > After a set time without any input, the machine goes to sleep, no matter how hard it is working.
 > A long build, a big download or a video encode gets suspended halfway.
 > Virtual machines stop too, since they cannot run while the host computer sleeps.
 >
-> Wakamole asks Windows to stay awake with `SetThreadExecutionState`,
-> the same request a video player makes while a film is playing.
+> Wakamole asks the operating system to stay awake, the same way a video player does while a
+> film is playing:
+>
+> - Windows: `SetThreadExecutionState`.
+> - Linux: an inhibitor lock from logind (or elogind), over D-Bus.
+> - macOS: an IOKit power assertion, the same thing `caffeinate` uses.
+>
 > The request lasts only as long as wakamole runs.
-> When it exits, even by crashing, Windows drops the request and goes back to the normal sleep timeout.
+> When it exits, even by crashing, the request goes away and the normal sleep timeout is back.
 >
 > The power settings are left alone, so there is nothing to forget to set back afterwards.
 > The one exception is `--hot`, which changes the power mode and restores it when wakamole exits.
@@ -32,10 +43,12 @@ Like `caffeinate` on macOS, but you can dip a nacho in it.
 | Dish | What arrives at the table |
 |------|---------------------------|
 | `wakamole ffmpeg -i holiday.mkv holiday.mp4` | No naps until the video is done. |
-| `wakamole script.ps1` | No naps until the script is done. PowerShell does the cooking. |
-| `wakamole script.bat` | No naps until the batch file is done. Same for `.cmd`. Served from the current folder or the `PATH`. |
-| `wakamole script.sh` | No naps until the script is done. Git Bash does the cooking, so bring Git for Windows. |
+| `wakamole ./script.sh` | No naps until the script is done. On Linux and macOS the shebang line picks the cook. |
+| `wakamole script.ps1` | Windows only. No naps until the script is done. PowerShell does the cooking. |
+| `wakamole script.bat` | Windows only. No naps until the batch file is done. Same for `.cmd`. Served from the current folder or the `PATH`. |
+| `wakamole script.sh` | On Windows, Git Bash does the cooking, so bring Git for Windows. |
 | `wakamole --wait 1234` | Your waiter tonight will be wakamole, waiting on process 1234. No naps until it has left the restaurant. |
+| `wakamole --timeout 3600` | No naps for an hour. Also works with `--wait`, whichever comes first. |
 | `wakamole` | No naps until somebody presses Ctrl+C. |
 
 ## Toppings
@@ -51,25 +64,65 @@ The house special, served sizzling:
 wakamole --hot --flameado python train_model.py --epochs 500
 ```
 
+Not every kitchen has every topping:
+
+| Topping | Windows | Linux | macOS |
+|---------|---------|-------|-------|
+| `--hot` | Best performance power mode | power-profiles-daemon, or the `performance` CPU governor as root | Not available |
+| `--flameado` | Yes | Asks the desktop, through the portal, `org.freedesktop.ScreenSaver` or GNOME | Yes |
+
+On Linux, `--hot` first asks power-profiles-daemon (or tuned-ppd) for the `performance` profile,
+which is what the power menu of a desktop uses.
+Without it, for example on a headless box, it sets the `performance` governor for all CPUs
+instead, which needs root.
+As root it also keeps the CPUs out of their deep sleep states through `/dev/cpu_dma_latency`,
+since they are slow to wake up from, and that makes benchmarks wobbly.
+
+If a topping is not available, wakamole says so in one line and cooks without it.
+The command runs either way.
+
 ## How to order
 
-You need Windows 11, Rust and an appetite.
-Add Git for Windows if you like your scripts with bash.
+You need Rust and an appetite.
 
 ```sh
 cargo install wakamole
 ```
 
-This downloads the source from crates.io, builds it, and puts `wakamole.exe` in
-`%USERPROFILE%\.cargo\bin`, which the Rust installer has already added to the `PATH`.
+This downloads the source from crates.io, builds it, and puts `wakamole` in `~/.cargo/bin`
+(`%USERPROFILE%\.cargo\bin` on Windows), which the Rust installer has already added to the `PATH`.
+
+- Windows: Windows 11. Add Git for Windows if you like your scripts with bash.
+- Linux: systemd or elogind. Nothing to install, the D-Bus client is built in.
+- macOS: nothing extra.
+
+On Linux, `--hot` without power-profiles-daemon needs root.
+`sudo` resets the `PATH`, so it finds neither wakamole nor your tools in `~/.cargo/bin`.
+Pass the `PATH` along:
+
+```sh
+sudo env PATH="$PATH" wakamole --hot cargo bench
+```
 
 ## Allergens
 
 - Closing the lid or pressing the power button overrides wakamole, and the machine goes to sleep.
-- On battery, laptops with Modern Standby can nod off anyway, 5 minutes after the normal sleep
-  timeout. Use mains power.
+- On battery, Windows laptops with Modern Standby can nod off anyway, 5 minutes after the normal
+  sleep timeout. Use mains power.
 - If you kill `wakamole --hot` from Task Manager, nobody turns off the stove.
   Set the power mode back yourself in Settings.
+- On Linux, `sudo wakamole --hot make` only uses root for the stove.
+  `make` runs as you, with your groups and your home folder.
+- On Linux, killing `wakamole --hot` with `kill -9` leaves the CPU governors on `performance`.
+  The next `--hot` run puts them back, and so does a reboot.
+- On Linux over SSH, or anywhere outside a local desktop session, logind only hands out an idle
+  lock, and says so.
+  The machine does not nod off by itself, but a suspend that somebody asks for still goes ahead.
+  As root, wakamole gets the full lock.
+- On Linux without polkit, logind only takes requests from root.
+- Two `--hot` runs at once share one stove, and the first one to leave turns it off.
+- macOS has no `--hot`. Its power modes can only be switched with `pmset` as root, and High Power
+  Mode only exists on some Macs. Wakamole leaves them alone and says so.
 
 ## Reviews
 

@@ -3,13 +3,22 @@ name = "wakamole"
 version = "0.1.2"
 authors = ["HEnquist <henrik.enquist@gmail.com>"]
 edition = "2024"
-description = "Keeps Windows awake while something is running. Contains no avocado."
+description = "Keeps the machine awake while something is running, on Windows, Linux and macOS. Contains no avocado."
 license = "MIT"
 repository = "https://github.com/HEnquist/wakamole"
-keywords = ["caffeinate", "keep-awake", "sleep", "benchmarking", "windows"]
+keywords = ["caffeinate", "keep-awake", "sleep", "benchmarking", "inhibit"]
 categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
 which = "8.0.6"
+
+[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Console"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+serde = "1.0.200"
+zbus = { version = "6.6.0", default-features = false, features = ["default-rt"] }
