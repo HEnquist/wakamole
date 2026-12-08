@@ -221,41 +221,28 @@ pub fn boost() -> io::Result<Hot> {
     })
 }
 
+/// tuned-ppd and older versions of power-profiles-daemon only have the legacy name.
+const POWER_PROFILES: [(&str, &str); 2] = [
+    (
+        "org.freedesktop.UPower.PowerProfiles",
+        "/org/freedesktop/UPower/PowerProfiles",
+    ),
+    ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
+];
+
 /// The hold ends when the connection closes.
 fn hold_performance_profile() -> zbus::Result<Connection> {
     let system = connect(true)?;
-    // tuned-ppd and older versions of power-profiles-daemon only have the legacy name.
-    let services = [
-        (
-            "org.freedesktop.UPower.PowerProfiles",
-            "/org/freedesktop/UPower/PowerProfiles",
-        ),
-        ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
-    ];
     let mut last_err = zbus::Error::Unsupported;
-    for (name, path) in services {
-        let profiles = call::<_, OwnedVariant>(
-            &system,
-            name,
-            path,
-            "org.freedesktop.DBus.Properties",
-            "Get",
-            &(name, "Profiles"),
-        );
-        let profiles: Vec<HashMap<String, OwnedVariant>> = match profiles {
-            Ok(profiles) => profiles.try_into()?,
+    for (name, path) in POWER_PROFILES {
+        let profiles = match power_profiles(&system, name, path) {
+            Ok(profiles) => profiles,
             Err(err) => {
                 last_err = err;
                 continue;
             }
         };
-        let has_performance = profiles.iter().any(|profile| {
-            profile
-                .get("Profile")
-                .and_then(|name| <&str>::try_from(&**name).ok())
-                == Some("performance")
-        });
-        if !has_performance {
+        if !profiles.iter().any(|profile| profile == "performance") {
             return Err(zbus::Error::Unsupported);
         }
         call::<_, u32>(
@@ -269,6 +256,26 @@ fn hold_performance_profile() -> zbus::Result<Connection> {
         return Ok(system);
     }
     Err(last_err)
+}
+
+/// The names of the profiles the daemon offers.
+fn power_profiles(system: &Connection, name: &str, path: &str) -> zbus::Result<Vec<String>> {
+    let profiles: OwnedVariant = call(
+        system,
+        name,
+        path,
+        "org.freedesktop.DBus.Properties",
+        "Get",
+        &(name, "Profiles"),
+    )?;
+    let profiles: Vec<HashMap<String, OwnedVariant>> = profiles.try_into()?;
+    Ok(profiles
+        .iter()
+        .filter_map(|profile| {
+            let name = profile.get("Profile")?;
+            <&str>::try_from(&**name).ok().map(str::to_owned)
+        })
+        .collect())
 }
 
 /// While the file is open, the CPUs stay out of the deep sleep states that are slow to wake from.
@@ -390,6 +397,25 @@ mod tests {
         assert!(ours(inhibitors(&system)));
         drop(awake);
         assert!(!ours(inhibitors(&system)));
+    }
+
+    #[test]
+    fn lists_the_power_profiles() {
+        let Ok(system) = connect(true) else {
+            eprintln!("skipped, no system bus");
+            return;
+        };
+        let (name, path) = POWER_PROFILES[0];
+        let profiles = match power_profiles(&system, name, path) {
+            Err(err) if is_missing(&err) => {
+                eprintln!("skipped, no power-profiles-daemon: {err}");
+                return;
+            }
+            profiles => profiles.unwrap(),
+        };
+        // Every daemon has these, whatever the hardware.
+        assert!(profiles.iter().any(|profile| profile == "balanced"));
+        assert!(profiles.iter().any(|profile| profile == "power-saver"));
     }
 
     #[test]
