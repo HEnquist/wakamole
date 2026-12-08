@@ -6,19 +6,16 @@ Your laptop is like a lazy cat.
 It has found a warm spot, and the moment you look away it is curled up asleep on top of your
 half-finished render.
 Wakamole is the friend who keeps poking it.
-
-Wakamole keeps a machine awake while something is running.
 Like `caffeinate` on macOS, but you can dip a nacho in it.
 
 It works the same on Windows, Linux and macOS.
-If you have a lot on your mind, it is not easy to keep track of which operating system you
-happen to be using at the moment.
-Is this the fruity computer, or the penguin-y one?
-In the terminal they all look the same anyway, and `wakamole cargo bench` does not care either.
+Handy, since you don't remember which laptop this is, and after all that coffee your
+eyes won't hold still long enough to tell.
 
 > **The serious bit.**
 >
-> Operating systems decide when to sleep by watching the keyboard and mouse.
+> Wakamole keeps a machine awake while something is running.
+> Operating systems (or on Linux, the desktop) decide when to sleep by watching the keyboard and mouse.
 > After a set time without any input, the machine goes to sleep, no matter how hard it is working.
 > A long build, a big download or a video encode gets suspended halfway.
 > Virtual machines stop too, since they cannot run while the host computer sleeps.
@@ -33,8 +30,13 @@ In the terminal they all look the same anyway, and `wakamole cargo bench` does n
 > The request lasts only as long as wakamole runs.
 > When it exits, even by crashing, the request goes away and the normal sleep timeout is back.
 >
-> The power settings are left alone, so there is nothing to forget to set back afterwards.
-> The one exception is `--hot`, which changes the power mode and restores it when wakamole exits.
+> The alternative is changing the sleep timeout by hand, and every system keeps it somewhere else:
+> Settings on Windows, System Settings or `pmset` on macOS, and on Linux wherever the desktop
+> puts it.
+> Then you have to remember to set it back afterwards.
+> By default wakamole leaves the power settings alone, so there is nothing to set back.
+> With `--hot` it also switches to the fastest power mode, the right way for each system,
+> and switches back when it exits.
 > A command run through wakamole gets Ctrl+C as usual, and its exit code is passed on,
 > so wakamole fits in scripts.
 
@@ -55,13 +57,13 @@ In the terminal they all look the same anyway, and `wakamole cargo bench` does n
 
 | Topping | What it does to your taco |
 |---------|---------------------------|
-| `--hot` | Switches to the best performance power mode, and back again when the plates are cleared. |
+| `--hot` | Switches to the best performance power mode, and back again when the plates are cleared. Not on macOS, sadly, Mac users have to make do with mild. |
 | `--flameado` | Keeps the display on too. Named after queso flameado, cheese that is set on fire at the table so everybody has to look at it. |
 
 The house special, served sizzling:
 
 ```sh
-wakamole --hot --flameado python train_model.py --epochs 500
+wakamole --hot --flameado python train_large_model.py
 ```
 
 Not every kitchen has every topping:
@@ -78,6 +80,13 @@ instead, which needs root.
 As root it also keeps the CPUs out of their deep sleep states through `/dev/cpu_dma_latency`,
 since they are slow to wake up from, and that makes benchmarks wobbly.
 
+`sudo` resets the `PATH`, so it finds neither wakamole nor your tools in `~/.cargo/bin`.
+Pass the `PATH` along:
+
+```sh
+sudo env PATH="$PATH" wakamole --hot cargo bench
+```
+
 If a topping is not available, wakamole says so in one line and cooks without it.
 The command runs either way.
 
@@ -92,24 +101,18 @@ cargo install wakamole
 This downloads the source from crates.io, builds it, and puts `wakamole` in `~/.cargo/bin`
 (`%USERPROFILE%\.cargo\bin` on Windows), which the Rust installer has already added to the `PATH`.
 
+## Dress code
+
 - Windows: Windows 11. Add Git for Windows if you like your scripts with bash.
 - Linux: systemd or elogind. Nothing to install, the D-Bus client is built in.
 - macOS: nothing extra.
-
-On Linux, `--hot` without power-profiles-daemon needs root.
-`sudo` resets the `PATH`, so it finds neither wakamole nor your tools in `~/.cargo/bin`.
-Pass the `PATH` along:
-
-```sh
-sudo env PATH="$PATH" wakamole --hot cargo bench
-```
 
 ## Allergens
 
 - Closing the lid or pressing the power button overrides wakamole, and the machine goes to sleep.
 - On battery, Windows laptops with Modern Standby can nod off anyway, 5 minutes after the normal
   sleep timeout. Use mains power.
-- If you kill `wakamole --hot` from Task Manager, nobody turns off the stove.
+- On Windows, if you kill `wakamole --hot` from Task Manager, nobody turns off the stove.
   Set the power mode back yourself in Settings.
 - On Linux, `sudo wakamole --hot make` only uses root for the stove.
   `make` runs as you, with your groups and your home folder.
@@ -122,7 +125,9 @@ sudo env PATH="$PATH" wakamole --hot cargo bench
 - On Linux without polkit, logind only takes requests from root.
 - Two `--hot` runs at once share one stove, and the first one to leave turns it off.
 - macOS has no `--hot`. Its power modes can only be switched with `pmset` as root, and High Power
-  Mode only exists on some Macs. Wakamole leaves them alone and says so.
+  Mode only exists on some recent high-end Macs, mostly those with a Max chip.
+  Wakamole still accepts `--hot`, so the same command works on every system, but on macOS it
+  ignores it and says so.
 
 ## Reviews
 
