@@ -129,6 +129,13 @@ This downloads the source from crates.io, builds it, and puts `wakamole` in `~/.
   Wakamole still accepts `--hot`, so the same command works on every system, but on macOS it
   ignores it and says so.
 
+## Joining the kitchen
+
+Bug fixes and small changes can go straight to a pull request.
+For a new dish, open an issue first and wait for a reply from the maintainer before you start chopping.
+A larger pull request without that discussion is closed.
+See the [contribution guidelines](https://github.com/HEnquist/wakamole/blob/master/CONTRIBUTING.md).
+
 ## Reviews
 
 > "The demo is in four hours and the build takes three. I have had eleven coffees. The laptop has
